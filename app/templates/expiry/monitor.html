@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Expiry Monitoring Command Center{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Dynamic Expiry Monitoring Matrix</h3>
+    <p class="text-muted small mb-0">Automated shelf life evaluation with colour-coded safety tiers and exact storage location tracking.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <form action="{{ url_for('expiry.check_now') }}" method="POST" class="m-0">
+      <button type="submit" class="btn btn-outline-primary">
+        <i class="fa-solid fa-arrows-rotate me-1"></i> Run Automated Daily Scan
+      </button>
+    </form>
+    <a href="{{ url_for('expiry.notifications') }}" class="btn btn-danger">
+      <i class="fa-solid fa-bell me-1"></i> Notifications Centre
+    </a>
+  </div>
+</div>
+
+<!-- Expiry Status Legend & Quick Filter Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <a href="{{ url_for('expiry.monitor', status='red') }}" class="text-decoration-none">
+      <div class="kpi-card shadow-sm border-red-indicator {% if current_filter == 'red' %}bg-danger-subtle{% endif %}">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="kpi-label text-danger">RED: Already Expired</div>
+            <div class="kpi-value text-danger">{{ summary.counts.red }}</div>
+            <div class="kpi-sub text-danger fw-bold"><i class="fa-solid fa-ban me-1"></i> Locked from Issue ({{ summary.quantities.red }} units)</div>
+          </div>
+          <div class="kpi-icon bg-danger-subtle text-danger">
+            <i class="fa-solid fa-skull-crossbones"></i>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <div class="col-md-3">
+    <a href="{{ url_for('expiry.monitor', status='yellow') }}" class="text-decoration-none">
+      <div class="kpi-card shadow-sm border-yellow-indicator {% if current_filter == 'yellow' %}bg-warning-subtle{% endif %}">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="kpi-label text-warning-emphasis">YELLOW: &le; 4 Months</div>
+            <div class="kpi-value text-warning-emphasis">{{ summary.counts.yellow }}</div>
+            <div class="kpi-sub text-warning-emphasis fw-bold"><i class="fa-solid fa-hourglass-start me-1"></i> Within 120 Days ({{ summary.quantities.yellow }} units)</div>
+          </div>
+          <div class="kpi-icon bg-warning-subtle text-warning">
+            <i class="fa-solid fa-clock"></i>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <div class="col-md-3">
+    <a href="{{ url_for('expiry.monitor', status='amber') }}" class="text-decoration-none">
+      <div class="kpi-card shadow-sm border-amber-indicator {% if current_filter == 'amber' %}bg-orange-subtle{% endif %}">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="kpi-label" style="color: var(--expiry-amber);">AMBER: 4–6 Months</div>
+            <div class="kpi-value" style="color: var(--expiry-amber);">{{ summary.counts.amber }}</div>
+            <div class="kpi-sub text-muted fw-bold"><i class="fa-solid fa-eye me-1"></i> 121–180 Days ({{ summary.quantities.amber }} units)</div>
+          </div>
+          <div class="kpi-icon" style="background: var(--expiry-amber-bg); color: var(--expiry-amber);">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <div class="col-md-3">
+    <a href="{{ url_for('expiry.monitor', status='green') }}" class="text-decoration-none">
+      <div class="kpi-card shadow-sm border-green-indicator {% if current_filter == 'green' %}bg-success-subtle{% endif %}">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="kpi-label text-success">GREEN: &gt; 6 Months</div>
+            <div class="kpi-value text-success">{{ summary.counts.green }}</div>
+            <div class="kpi-sub text-success fw-bold"><i class="fa-solid fa-circle-check me-1"></i> Healthy Shelf Life ({{ summary.quantities.green }} units)</div>
+          </div>
+          <div class="kpi-icon bg-success-subtle text-success">
+            <i class="fa-solid fa-check-double"></i>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- Tabs & Search Toolbar -->
+<div class="card-custom mb-4">
+  <div class="card-custom-body p-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <ul class="nav nav-pills gap-1">
+        <li class="nav-item">
+          <a class="nav-link {% if current_filter == 'all' %}active{% endif %}" href="{{ url_for('expiry.monitor', status='all') }}">
+            All Batches <span class="badge bg-secondary ms-1">{{ summary.counts.total }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link text-danger {% if current_filter == 'red' %}active bg-danger text-white{% endif %}" href="{{ url_for('expiry.monitor', status='red') }}">
+            Expired (Red) <span class="badge bg-danger ms-1">{{ summary.counts.red }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link text-warning-emphasis {% if current_filter == 'yellow' %}active bg-warning text-dark{% endif %}" href="{{ url_for('expiry.monitor', status='yellow') }}">
+            &le; 4 Mo (Yellow) <span class="badge bg-warning text-dark ms-1">{{ summary.counts.yellow }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if current_filter == 'amber' %}active text-white{% endif %}" style="{% if current_filter == 'amber' %}background: var(--expiry-amber);{% else %}color: var(--expiry-amber);{% endif %}" href="{{ url_for('expiry.monitor', status='amber') }}">
+            4–6 Mo (Amber) <span class="badge ms-1" style="background: var(--expiry-amber);">{{ summary.counts.amber }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link text-success {% if current_filter == 'green' %}active bg-success text-white{% endif %}" href="{{ url_for('expiry.monitor', status='green') }}">
+            &gt; 6 Mo (Green) <span class="badge bg-success ms-1">{{ summary.counts.green }}</span>
+          </a>
+        </li>
+      </ul>
+
+      <form method="GET" action="{{ url_for('expiry.monitor') }}" class="d-flex gap-2">
+        <input type="hidden" name="status" value="{{ current_filter }}">
+        <div class="input-group input-group-sm" style="width: 250px;">
+          <input type="text" name="search" class="form-control" placeholder="Search batch or medicine..." value="{{ search }}">
+          <button class="btn btn-outline-secondary" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Batches Matrix Table -->
+<div class="card-custom">
+  <div class="table-responsive">
+    <table class="table table-custom table-hover">
+      <thead>
+        <tr>
+          <th>Colour Status</th>
+          <th>Medicine Name</th>
+          <th>Batch Number</th>
+          <th>Stock Quantity</th>
+          <th>Manufacturing Date</th>
+          <th>Expiry Date</th>
+          <th>Days Remaining</th>
+          <th>Physical Location (Room &rarr; Rack &rarr; Shelf)</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in batches %}
+        <tr class="{% if b.is_expired %}table-danger-subtle border-start border-4 border-danger{% elif b.expiry_status == 'yellow' %}table-warning-subtle border-start border-4 border-warning{% elif b.expiry_status == 'amber' %}table-warning border-start border-4 border-orange{% else %}border-start border-4 border-success{% endif %}">
+          <td>
+            <span class="badge {{ b.expiry_badge_class }}">
+              {{ b.expiry_status|upper }}
+            </span>
+          </td>
+          <td>
+            <a href="{{ url_for('inventory.view_medicine', id=b.medicine.id) }}" class="fw-bold text-dark text-decoration-none">
+              {{ b.medicine.name }}
+            </a>
+            <div class="small text-muted">{{ b.medicine.category }} &bull; {{ b.medicine.dosage_form }}</div>
+          </td>
+          <td>
+            <span class="font-monospace fw-bold">{{ b.batch_number }}</span>
+          </td>
+          <td>
+            <strong>{{ b.quantity }}</strong> <small class="text-muted">{{ b.medicine.unit }}</small>
+          </td>
+          <td class="text-muted small">
+            {{ b.manufacturing_date|format_date }}
+          </td>
+          <td>
+            <strong>{{ b.expiry_date|format_date }}</strong>
+          </td>
+          <td>
+            {% if b.days_remaining < 0 %}
+              <span class="badge bg-danger"><i class="fa-solid fa-ban me-1"></i> Expired {{ b.days_remaining|abs }}d ago</span>
+            {% elif b.days_remaining <= 120 %}
+              <span class="badge bg-warning text-dark"><i class="fa-solid fa-clock me-1"></i> {{ b.days_remaining }}d left</span>
+            {% elif b.days_remaining <= 180 %}
+              <span class="badge text-white" style="background: var(--expiry-amber);"><i class="fa-solid fa-triangle-exclamation me-1"></i> {{ b.days_remaining }}d left</span>
+            {% else %}
+              <span class="badge bg-success-subtle text-success"><i class="fa-solid fa-check me-1"></i> {{ b.days_remaining }}d left</span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="location-tag">
+              <i class="fa-solid fa-location-dot text-danger"></i>
+              {{ b.location_exact_display }}
+            </span>
+          </td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              {% if b.is_expired %}
+                <a href="{{ url_for('movements.dispose_stock', batch_id=b.id) }}" class="btn btn-danger" title="Dispose Expired Batch">
+                  <i class="fa-solid fa-trash-can me-1"></i> Dispose
+                </a>
+              {% else %}
+                <a href="{{ url_for('movements.issue_stock', medicine_id=b.medicine.id, qty=b.quantity) }}" class="btn btn-warning" title="FEFO Dispense">
+                  <i class="fa-solid fa-hand-holding-medical me-1"></i> Dispense
+                </a>
+              {% endif %}
+              <a href="{{ url_for('locations.transfer_stock', batch_id=b.id) }}" class="btn btn-outline-secondary" title="Relocate to another rack">
+                <i class="fa-solid fa-arrow-right-arrow-left"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" class="text-center py-5 text-muted">
+            <i class="fa-solid fa-circle-check text-success fs-2 mb-2 d-block"></i>
+            No batches found in the selected category/filter.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

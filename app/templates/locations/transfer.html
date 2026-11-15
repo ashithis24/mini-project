@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Transfer Between Racks{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <div>
+        <h4 class="fw-bold mb-1">Transfer Stock Between Racks & Shelves</h4>
+        <p class="text-muted small mb-0">Reorganize inventory, move near-expiry stock to front dispensary, or quarantine affected batches.</p>
+      </div>
+      <a href="{{ url_for('locations.list_locations') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Racks
+      </a>
+    </div>
+
+    <div class="card-custom">
+      <div class="card-custom-body p-4">
+        <form method="POST" action="{{ url_for('locations.transfer_stock') }}" id="transferForm">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Select Batch to Transfer <span class="text-danger">*</span></label>
+              <select name="batch_id" id="batchSelect" class="form-select" required onchange="updateBatchDetails()">
+                <option value="">-- Choose Batch --</option>
+                {% for b in batches %}
+                  <option value="{{ b.id }}" 
+                          data-loc-id="{{ b.location_id }}" 
+                          data-loc-name="{{ b.location_exact_display }}" 
+                          data-qty="{{ b.quantity }}"
+                          data-med="{{ b.medicine.name }}"
+                          data-exp="{{ b.expiry_date|format_date }}"
+                          data-status="{{ b.expiry_status }}"
+                          {% if prefill_batch_id == b.id %}selected{% endif %}>
+                    {{ b.medicine.name }} &bull; Batch #{{ b.batch_number }} (Qty: {{ b.quantity }}) &bull; [{{ b.location.short_code if b.location else 'No loc' }}] &bull; Exp: {{ b.expiry_date|format_date }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Current Batch Info Preview Panel -->
+            <div class="col-12" id="batchPreviewPanel" style="display: none;">
+              <div class="alert alert-light border p-3 rounded mb-0">
+                <div class="row g-2 small">
+                  <div class="col-md-6">
+                    <span class="text-muted">Current Location:</span>
+                    <strong class="d-block text-danger" id="currentLocText">—</strong>
+                  </div>
+                  <div class="col-md-3">
+                    <span class="text-muted">Available Quantity:</span>
+                    <strong class="d-block fs-6" id="currentQtyText">—</strong>
+                  </div>
+                  <div class="col-md-3">
+                    <span class="text-muted">Expiry Date:</span>
+                    <strong class="d-block" id="currentExpText">—</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Transfer Quantity <span class="text-danger">*</span></label>
+              <input type="number" name="quantity" id="transferQty" class="form-control" min="1" value="1" required>
+              <div class="form-text">Enter full batch quantity to relocate the entire batch, or a partial quantity to split.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Destination Storage Rack & Shelf <span class="text-danger">*</span></label>
+              <select name="to_location_id" id="toLocationSelect" class="form-select" required>
+                <option value="">-- Select Destination Rack --</option>
+                {% for loc in locations %}
+                  <option value="{{ loc.id }}">
+                    {{ loc.display_name }} ({{ loc.code }}) &bull; Stored: {{ loc.batch_count }}/{{ loc.capacity }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Reason for Transfer / Movement Note <span class="text-danger">*</span></label>
+              <input type="text" name="reason" list="transferReasons" class="form-control" placeholder="Select or type reason for transfer..." required>
+              <datalist id="transferReasons">
+                <option value="Moving near-expiry stock to front dispensing counter (FEFO optimization)">
+                <option value="Relocating to quarantine rack pending disposal / return">
+                <option value="Shelf capacity balancing / space reorganization">
+                <option value="Transfer to Cold Storage Room for temperature control">
+                <option value="Internal ward requisition transfer">
+              </datalist>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{{ url_for('locations.list_locations') }}" class="btn btn-light border">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="fa-solid fa-arrow-right-arrow-left me-1"></i> Execute Stock Transfer
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function updateBatchDetails() {
+    const sel = document.getElementById('batchSelect');
+    const opt = sel.options[sel.selectedIndex];
+    const panel = document.getElementById('batchPreviewPanel');
+
+    if (opt && opt.value) {
+      document.getElementById('currentLocText').textContent = opt.getAttribute('data-loc-name');
+      document.getElementById('currentQtyText').textContent = opt.getAttribute('data-qty') + ' units';
+      document.getElementById('currentExpText').textContent = opt.getAttribute('data-exp');
+      document.getElementById('transferQty').max = opt.getAttribute('data-qty');
+      document.getElementById('transferQty').value = opt.getAttribute('data-qty');
+      panel.style.display = 'block';
+    } else {
+      panel.style.display = 'none';
+    }
+  }
+
+  // Trigger on load if prefilled
+  document.addEventListener('DOMContentLoaded', () => {
+    updateBatchDetails();
+  });
+</script>
+{% endblock %}

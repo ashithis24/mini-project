@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - MediChain 360</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 1.5rem;
+    }
+    .login-card {
+      background: #ffffff;
+      border-radius: 18px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+      width: 100%;
+      max-width: 440px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .login-header {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      padding: 2.5rem 2rem 2rem;
+      text-align: center;
+      color: #ffffff;
+    }
+    .login-logo {
+      width: 60px;
+      height: 60px;
+      background: rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(5px);
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      margin-bottom: 0.8rem;
+    }
+    .login-body {
+      padding: 2.25rem 2rem;
+    }
+    .demo-pill {
+      cursor: pointer;
+      font-size: 0.78rem;
+      transition: all 0.2s;
+    }
+    .demo-pill:hover {
+      background-color: #0284c7 !important;
+      color: white !important;
+    }
+  </style>
+</head>
+<body>
+
+<div class="login-card">
+  <div class="login-header">
+    <div class="login-logo">
+      <i class="fa-solid fa-prescription-bottle-medical"></i>
+    </div>
+    <h3 class="fw-bold mb-1">MediChain 360</h3>
+    <p class="small text-white-50 mb-0">Smart Medicine Inventory & Expiry Management</p>
+  </div>
+
+  <div class="login-body">
+    <!-- Flashed messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category if category != 'error' else 'danger' }} py-2 px-3 small alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.login') }}">
+      <div class="mb-3">
+        <label class="form-label small fw-semibold text-muted">Username or Email</label>
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-regular fa-user"></i></span>
+          <input type="text" name="username" id="usernameInput" class="form-control border-start-0 ps-0" placeholder="e.g. admin or pharmacist" required autofocus>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold text-muted">Password</label>
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-solid fa-lock"></i></span>
+          <input type="password" name="password" id="passwordInput" class="form-control border-start-0 ps-0" placeholder="••••••••" required>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="form-check">
+          <input type="checkbox" name="remember" class="form-check-input" id="rememberMe">
+          <label class="form-check-label small text-muted" for="rememberMe">Remember me</label>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm">
+        <i class="fa-solid fa-arrow-right-to-bracket me-1"></i> Sign In to MediChain
+      </button>
+    </form>
+
+    <div class="mt-4 pt-3 border-top">
+      <div class="small fw-semibold text-muted mb-2 text-center">Quick Demo Login:</div>
+      <div class="d-flex gap-2 justify-content-center">
+        <span class="badge bg-light text-dark border p-2 demo-pill" onclick="fillCreds('admin', 'admin123')">
+          <i class="fa-solid fa-shield-halved text-danger me-1"></i> Admin
+        </span>
+        <span class="badge bg-light text-dark border p-2 demo-pill" onclick="fillCreds('pharmacist', 'pharma123')">
+          <i class="fa-solid fa-user-doctor text-primary me-1"></i> Pharmacist
+        </span>
+        <span class="badge bg-light text-dark border p-2 demo-pill" onclick="fillCreds('inventory', 'inv123')">
+          <i class="fa-solid fa-boxes-stacked text-success me-1"></i> Inventory
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function fillCreds(u, p) {
+    document.getElementById('usernameInput').value = u;
+    document.getElementById('passwordInput').value = p;
+  }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

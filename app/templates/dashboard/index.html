@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+
+{% block title %}Executive Pharmacy Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Pharmacy Operations & Expiry Command Center</h3>
+    <p class="text-muted small mb-0">Real-time inventory intelligence, dynamic shelf-life tracking, and physical location mapping.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('movements.issue_stock') }}" class="btn btn-primary">
+      <i class="fa-solid fa-hand-holding-medical me-1"></i> FEFO Dispense
+    </a>
+    <a href="{{ url_for('inventory.add_medicine') }}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-plus me-1"></i> New Medicine
+    </a>
+  </div>
+</div>
+
+<!-- Primary KPI Cards Row -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <div class="kpi-card shadow-sm border-start border-4 border-primary">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="kpi-label">Total Inventory Units</div>
+          <div class="kpi-value">{{ "{:,}".format(total_stock_units) }}</div>
+          <div class="kpi-sub text-muted">Across <strong>{{ total_batches }}</strong> active batches ({{ total_medicines }} meds)</div>
+        </div>
+        <div class="kpi-icon bg-light text-primary">
+          <i class="fa-solid fa-boxes-stacked"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-md-6">
+    <div class="kpi-card shadow-sm border-red-indicator">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="kpi-label text-danger">Already Expired (RED)</div>
+          <div class="kpi-value text-danger">{{ expiry_stats.counts.red }}</div>
+          <div class="kpi-sub text-danger fw-semibold">
+            <i class="fa-solid fa-ban me-1"></i> {{ expiry_stats.quantities.red }} units locked from dispensing
+          </div>
+        </div>
+        <div class="kpi-icon bg-danger-subtle text-danger">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-md-6">
+    <div class="kpi-card shadow-sm border-yellow-indicator">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="kpi-label text-warning-emphasis">Expiring &le; 4 Mo (YELLOW)</div>
+          <div class="kpi-value text-warning-emphasis">{{ expiry_stats.counts.yellow }}</div>
+          <div class="kpi-sub text-warning-emphasis">
+            <i class="fa-solid fa-clock me-1"></i> {{ expiry_stats.quantities.yellow }} units need FEFO priority
+          </div>
+        </div>
+        <div class="kpi-icon bg-warning-subtle text-warning">
+          <i class="fa-solid fa-hourglass-start"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-3 col-md-6">
+    <div class="kpi-card shadow-sm border-amber-indicator">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="kpi-label" style="color: var(--expiry-amber);">Expiring 4–6 Mo (AMBER)</div>
+          <div class="kpi-value" style="color: var(--expiry-amber);">{{ expiry_stats.counts.amber }}</div>
+          <div class="kpi-sub text-muted">
+            <i class="fa-solid fa-eye me-1"></i> {{ expiry_stats.quantities.amber }} units on watchlist
+          </div>
+        </div>
+        <div class="kpi-icon" style="background-color: var(--expiry-amber-bg); color: var(--expiry-amber);">
+          <i class="fa-solid fa-shield-virus"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Secondary Metrics: Healthy Stock, Slow-Moving, Low-Stock -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card-custom p-3 border-green-indicator h-100 d-flex flex-row align-items-center justify-content-between">
+      <div>
+        <span class="text-success small fw-bold text-uppercase">Healthy Stock (>6 Mo)</span>
+        <h4 class="fw-bold mb-0 text-success mt-1">{{ expiry_stats.counts.green }} Batches</h4>
+        <small class="text-muted">{{ expiry_stats.quantities.green }} units safe for long-term</small>
+      </div>
+      <div class="kpi-icon bg-success-subtle text-success">
+        <i class="fa-solid fa-circle-check"></i>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card-custom p-3 h-100 d-flex flex-row align-items-center justify-content-between">
+      <div>
+        <span class="text-muted small fw-bold text-uppercase">Slow-Moving Stock (60+ d)</span>
+        <h4 class="fw-bold mb-0 text-dark mt-1">{{ slow_moving_count }} Items</h4>
+        <small class="text-danger fw-semibold">{{ slow_moving_critical }} critical approaching expiry</small>
+      </div>
+      <div class="kpi-icon bg-light text-warning">
+        <i class="fa-solid fa-hourglass-half"></i>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card-custom p-3 h-100 d-flex flex-row align-items-center justify-content-between">
+      <div>
+        <span class="text-muted small fw-bold text-uppercase">Low Stock Reorder Alerts</span>
+        <h4 class="fw-bold mb-0 text-dark mt-1">{{ low_stock_count }} Medicines</h4>
+        <small class="text-muted">Stock &le; established reorder threshold</small>
+      </div>
+      <div class="kpi-icon bg-light text-danger">
+        <i class="fa-solid fa-cart-shopping"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="card-custom h-100">
+      <div class="card-custom-header">
+        <h5><i class="fa-solid fa-chart-pie me-2 text-primary"></i>Expiry Status Breakdown</h5>
+        <span class="badge bg-light text-dark border">Real-time</span>
+      </div>
+      <div class="card-custom-body">
+        <div style="position: relative; height: 260px;">
+          <canvas id="expiryChart"></canvas>
+        </div>
+        <div class="row text-center mt-3 pt-3 border-top g-2">
+          <div class="col-3">
+            <span class="badge badge-danger-expiry d-block py-1 mb-1">RED</span>
+            <small class="text-muted fw-semibold">{{ expiry_stats.percentages.red }}%</small>
+          </div>
+          <div class="col-3">
+            <span class="badge badge-warning-expiry d-block py-1 mb-1">YELLOW</span>
+            <small class="text-muted fw-semibold">{{ expiry_stats.percentages.yellow }}%</small>
+          </div>
+          <div class="col-3">
+            <span class="badge badge-amber-expiry d-block py-1 mb-1">AMBER</span>
+            <small class="text-muted fw-semibold">{{ expiry_stats.percentages.amber }}%</small>
+          </div>
+          <div class="col-3">
+            <span class="badge badge-success-expiry d-block py-1 mb-1">GREEN</span>
+            <small class="text-muted fw-semibold">{{ expiry_stats.percentages.green }}%</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card-custom h-100">
+      <div class="card-custom-header">
+        <h5><i class="fa-solid fa-layer-group me-2 text-primary"></i>Medicines Distribution by Category</h5>
+        <a href="{{ url_for('inventory.list_medicines') }}" class="btn btn-sm btn-link text-decoration-none">View All</a>
+      </div>
+      <div class="card-custom-body">
+        <div style="position: relative; height: 260px;">
+          <canvas id="categoryChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Urgent Action & Expiry Alerts Section -->
+<div class="card-custom mb-4">
+  <div class="card-custom-header bg-light">
+    <div>
+      <h5 class="text-danger fw-bold"><i class="fa-solid fa-triangle-exclamation me-2"></i>Critical Expiry Action List (&le; 4 Months & Expired)</h5>
+      <small class="text-muted">Exact physical locations mapped. Expired medicines are strictly locked from dispensing.</small>
+    </div>
+    <a href="{{ url_for('expiry.monitor') }}" class="btn btn-sm btn-outline-danger">
+      View All in Expiry Monitor <i class="fa-solid fa-arrow-right ms-1"></i>
+    </a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-custom table-hover">
+      <thead>
+        <tr>
+          <th>Medicine</th>
+          <th>Batch Number</th>
+          <th>Qty</th>
+          <th>Status</th>
+          <th>Expiry Date</th>
+          <th>Days Left</th>
+          <th>Physical Location (Room &rarr; Rack &rarr; Shelf)</th>
+          <th>Safety Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in critical_batches %}
+        <tr class="{% if b.is_expired %}table-danger-subtle border-start border-4 border-danger{% else %}table-warning-subtle border-start border-4 border-warning{% endif %}">
+          <td>
+            <a href="{{ url_for('inventory.view_medicine', id=b.medicine.id) }}" class="fw-bold text-dark text-decoration-none">
+              {{ b.medicine.name }}
+            </a>
+            <div class="small text-muted">{{ b.medicine.category }} &bull; {{ b.medicine.dosage_form }}</div>
+          </td>
+          <td>
+            <span class="badge bg-light text-dark border font-monospace">{{ b.batch_number }}</span>
+          </td>
+          <td>
+            <strong>{{ b.quantity }}</strong> <small class="text-muted">{{ b.medicine.unit }}</small>
+          </td>
+          <td>
+            <span class="badge {{ b.expiry_badge_class }}">{{ b.expiry_status|upper }}</span>
+          </td>
+          <td>
+            <strong>{{ b.expiry_date|format_date }}</strong>
+          </td>
+          <td>
+            {% if b.days_remaining < 0 %}
+              <span class="text-danger fw-bold">{{ b.days_remaining|abs }} days ago</span>
+            {% else %}
+              <span class="text-warning-emphasis fw-bold">{{ b.days_remaining }} days</span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="location-tag">
+              <i class="fa-solid fa-location-dot text-danger"></i>
+              {{ b.location_exact_display }}
+            </span>
+          </td>
+          <td>
+            <div class="btn-group btn-group-sm">
+              {% if b.is_expired %}
+                <a href="{{ url_for('movements.dispose_stock', batch_id=b.id) }}" class="btn btn-danger btn-sm" title="Dispose Expired Batch">
+                  <i class="fa-solid fa-trash-can me-1"></i> Dispose
+                </a>
+              {% else %}
+                <a href="{{ url_for('movements.issue_stock', medicine_id=b.medicine.id, qty=b.quantity) }}" class="btn btn-warning btn-sm" title="Priority Dispense via FEFO">
+                  <i class="fa-solid fa-hand-holding-medical me-1"></i> Dispense
+                </a>
+              {% endif %}
+              <a href="{{ url_for('locations.transfer_stock', batch_id=b.id) }}" class="btn btn-outline-secondary btn-sm" title="Relocate to Quarantine or Front Rack">
+                <i class="fa-solid fa-arrow-right-arrow-left"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center py-4 text-muted">
+            <i class="fa-solid fa-circle-check text-success fs-3 mb-2 d-block"></i>
+            Excellent! No medicines are currently expired or expiring within 4 months.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Bottom Row: Recent Movements & Low Stock Watchlist -->
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card-custom h-100">
+      <div class="card-custom-header">
+        <h5><i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i>Recent Stock Movements</h5>
+        <a href="{{ url_for('movements.list_movements') }}" class="btn btn-sm btn-link text-decoration-none">Full Audit Trail</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-custom table-hover">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Type</th>
+              <th>Medicine & Batch</th>
+              <th>Qty</th>
+              <th>Movement Route</th>
+              <th>Staff</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in recent_movements %}
+            <tr>
+              <td class="small text-muted">{{ m.timestamp|format_date('%b %d, %H:%M') }}</td>
+              <td>
+                <span class="badge {{ m.movement_badge_class }} text-uppercase" style="font-size: 0.72rem;">{{ m.movement_type }}</span>
+              </td>
+              <td>
+                <span class="fw-semibold">{{ m.batch.medicine.name if (m.batch and m.batch.medicine) else 'N/A' }}</span>
+                <span class="small text-muted font-monospace d-block">#{{ m.batch.batch_number if m.batch else 'N/A' }}</span>
+              </td>
+              <td><strong>{{ m.quantity }}</strong></td>
+              <td class="small">
+                {% if m.movement_type == 'transferred' %}
+                  <span class="badge bg-light text-dark border">{{ m.from_location.short_code if m.from_location else '?' }} &rarr; {{ m.to_location.short_code if m.to_location else '?' }}</span>
+                {% elif m.movement_type == 'received' %}
+                  <span class="text-success"><i class="fa-solid fa-arrow-down me-1"></i> Intook into {{ m.to_location.short_code if m.to_location else 'Store' }}</span>
+                {% elif m.movement_type == 'issued' %}
+                  <span class="text-primary"><i class="fa-solid fa-arrow-up me-1"></i> Dispensed from {{ m.from_location.short_code if m.from_location else 'Rack' }}</span>
+                {% else %}
+                  <span class="text-danger"><i class="fa-solid fa-trash me-1"></i> Disposed / Adjusted</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted">{{ m.user.full_name if m.user else 'System' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted py-3">No recent transactions recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card-custom h-100">
+      <div class="card-custom-header">
+        <h5><i class="fa-solid fa-cart-shopping me-2 text-danger"></i>Low Stock Alert</h5>
+        <span class="badge bg-danger-subtle text-danger">{{ low_stock_count }} items</span>
+      </div>
+      <div class="card-custom-body p-0">
+        <ul class="list-group list-group-flush">
+          {% for med in low_stock_medicines %}
+          <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+            <div>
+              <a href="{{ url_for('inventory.view_medicine', id=med.id) }}" class="fw-semibold text-dark text-decoration-none">
+                {{ med.name }}
+              </a>
+              <div class="small text-muted">Reorder Level: {{ med.reorder_level }} {{ med.unit }}</div>
+            </div>
+            <div class="text-end">
+              <span class="badge bg-danger fs-6">{{ med.total_stock }}</span>
+              <small class="d-block text-muted">{{ med.unit }}</small>
+            </div>
+          </li>
+          {% else %}
+          <li class="list-group-item text-center py-4 text-muted">
+            <i class="fa-solid fa-check text-success me-1"></i> All stock levels are sufficient.
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // 1. Expiry Status Doughnut Chart
+  const expiryCtx = document.getElementById('expiryChart').getContext('2d');
+  new Chart(expiryCtx, {
+    type: 'doughnut',
+    data: {
+      labels: [
+        'Expired (Red)',
+        'Expiring <= 4 Mo (Yellow)',
+        'Expiring 4-6 Mo (Amber)',
+        'Good > 6 Mo (Green)'
+      ],
+      datasets: [{
+        data: [
+          {{ expiry_stats.counts.red }},
+          {{ expiry_stats.counts.yellow }},
+          {{ expiry_stats.counts.amber }},
+          {{ expiry_stats.counts.green }}
+        ],
+        backgroundColor: [
+          '#dc2626', // Red
+          '#d97706', // Yellow
+          '#ea580c', // Amber
+          '#16a34a'  // Green
+        ],
+        borderWidth: 2,
+        borderColor: '#ffffff'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: {
+            boxWidth: 12,
+            font: { size: 11 }
+          }
+        }
+      },
+      cutout: '70%'
+    }
+  });
+
+  // 2. Category Distribution Bar Chart
+  const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+  new Chart(categoryCtx, {
+    type: 'bar',
+    data: {
+      labels: {{ category_labels|tojson }},
+      datasets: [{
+        label: 'Number of Medicines',
+        data: {{ category_counts|tojson }},
+        backgroundColor: '#0284c7',
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { stepSize: 1 }
+        },
+        x: {
+          ticks: {
+            font: { size: 11 }
+          }
+        }
+      }
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}FEFO Stock Issuing & Dispensing{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">FEFO Stock Issuing & Dispensing Engine</h3>
+    <p class="text-muted small mb-0">First Expiry, First Out (FEFO) automated allocation. Prevents expired medicines from ever being dispensed.</p>
+  </div>
+  <a href="{{ url_for('movements.list_movements') }}" class="btn btn-outline-secondary">
+    <i class="fa-solid fa-clock-rotate-left me-1"></i> Movement Audit Trail
+  </a>
+</div>
+
+<div class="row g-4">
+  <!-- Dispense Form Column -->
+  <div class="col-lg-5">
+    <div class="card-custom h-100">
+      <div class="card-custom-header">
+        <h5><i class="fa-solid fa-hand-holding-medical me-2 text-primary"></i>Dispense Prescription / Stock Request</h5>
+      </div>
+      <div class="card-custom-body">
+        <form method="POST" action="{{ url_for('movements.issue_stock') }}" id="dispenseForm">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Select Medicine <span class="text-danger">*</span></label>
+            <select name="medicine_id" id="medSelect" class="form-select" required onchange="reloadRecommendation()">
+              <option value="">-- Choose Medicine --</option>
+              {% for m in medicines %}
+                <option value="{{ m.id }}" {% if selected_med_id == m.id %}selected{% endif %}>
+                  {{ m.name }} ({{ m.dosage_form }}) &bull; Avail: {{ m.total_stock }} {{ m.unit }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Requested Quantity <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <input type="number" name="quantity" id="qtyInput" class="form-control" min="1" value="{{ requested_qty }}" required oninput="debounceReload()">
+              <button class="btn btn-outline-secondary" type="button" onclick="reloadRecommendation()">
+                <i class="fa-solid fa-arrows-rotate"></i> Re-Calculate
+              </button>
+            </div>
+            <div class="form-text">FEFO algorithm will automatically pull from earliest valid expiry batches first.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Prescription / Dispense Reference #</label>
+            <input type="text" name="reference_no" class="form-control font-monospace" placeholder="e.g. RX-2026-0981, WARD-REQ-44">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Patient / Reason for Dispense</label>
+            <input type="text" name="reason" class="form-control" placeholder="e.g. Inpatient Ward 4, Outpatient Prescription">
+          </div>
+
+          <div class="pt-3 border-top">
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold" id="submitDispenseBtn" {% if fefo_preview and not fefo_preview.is_sufficient %}disabled{% endif %}>
+              <i class="fa-solid fa-check-double me-1"></i> Confirm & Execute FEFO Dispense
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real-time FEFO Recommendation Column -->
+  <div class="col-lg-7">
+    <div class="card-custom h-100">
+      <div class="card-custom-header">
+        <h5><i class="fa-solid fa-wand-magic-sparkles me-2 text-primary"></i>FEFO Pick List & Safety Allocation</h5>
+        {% if fefo_preview %}
+          <span class="badge {% if fefo_preview.is_sufficient %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+            {% if fefo_preview.is_sufficient %}Stock Available{% else %}Insufficient Stock{% endif %}
+          </span>
+        {% endif %}
+      </div>
+
+      <div class="card-custom-body">
+        {% if fefo_preview %}
+          <div class="d-flex align-items-center justify-content-between p-3 bg-light rounded-3 mb-3">
+            <div>
+              <h6 class="fw-bold mb-0">{{ fefo_preview.medicine_name }}</h6>
+              <small class="text-muted">{{ fefo_preview.dosage_form }} &bull; {{ fefo_preview.strength or '' }}</small>
+            </div>
+            <div class="text-end">
+              <span class="small text-muted">Usable Inventory:</span>
+              <div class="fw-bold fs-5 text-success">{{ fefo_preview.total_usable_stock }} {{ fefo_preview.unit }}</div>
+            </div>
+          </div>
+
+          {% if not fefo_preview.is_sufficient %}
+            <div class="alert alert-danger py-2 small mb-3">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i> <strong>Stock Shortage:</strong> You requested {{ fefo_preview.requested_qty }} {{ fefo_preview.unit }}, but only {{ fefo_preview.total_usable_stock }} usable {{ fefo_preview.unit }} are available.
+            </div>
+          {% endif %}
+
+          <h6 class="fw-bold small text-muted text-uppercase mb-2">Automated Pick Allocation (Earliest Expiry First):</h6>
+          <div class="table-responsive mb-4">
+            <table class="table table-sm table-custom table-hover">
+              <thead>
+                <tr>
+                  <th>Priority</th>
+                  <th>Batch Number</th>
+                  <th>Pick Qty</th>
+                  <th>Expiry Date</th>
+                  <th>Pick From Physical Location</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in fefo_preview.allocation_plan %}
+                  {% if item.take_qty > 0 %}
+                  <tr class="table-primary-subtle">
+                    <td>
+                      <span class="badge bg-primary rounded-pill">#{{ item.priority }}</span>
+                    </td>
+                    <td>
+                      <span class="font-monospace fw-bold">{{ item.batch_number }}</span>
+                    </td>
+                    <td>
+                      <strong class="text-primary fs-6">{{ item.take_qty }}</strong> <small class="text-muted">/ {{ item.current_stock }}</small>
+                    </td>
+                    <td>
+                      <span class="badge {{ item.expiry_badge_class }}">{{ item.expiry_date }} ({{ item.days_remaining }}d)</span>
+                    </td>
+                    <td>
+                      <span class="location-tag">
+                        <i class="fa-solid fa-location-dot text-danger"></i> {{ item.location_display }}
+                      </span>
+                    </td>
+                  </tr>
+                  {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Expired / Blocked Batches Safety Guard Section -->
+          {% if fefo_preview.blocked_batches %}
+            <div class="p-3 bg-danger-subtle border border-danger-subtle rounded-3">
+              <div class="d-flex align-items-center gap-2 text-danger fw-bold mb-2">
+                <i class="fa-solid fa-shield-halved fs-5"></i>
+                <span>Safety Guard Active: Excluded Ineligible Batches</span>
+              </div>
+              <p class="small text-danger mb-2">The following batches were strictly prevented from being dispensed:</p>
+              <ul class="list-unstyled mb-0 small">
+                {% for blk in fefo_preview.blocked_batches %}
+                  <li class="d-flex justify-content-between align-items-center border-bottom border-danger-subtle py-1">
+                    <span>
+                      <strong>#{{ blk.batch_number }}</strong> ({{ blk.quantity }} units) &bull; Exp: {{ blk.expiry_date }}
+                      <span class="badge bg-danger ms-1">{{ blk.block_reason }}</span>
+                    </span>
+                    <span class="font-monospace text-muted">{{ blk.location }}</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="fa-solid fa-prescription-bottle-medical fs-1 mb-2 text-primary opacity-50"></i>
+            <h5>Select a medicine and quantity</h5>
+            <p class="small mb-0">The intelligent FEFO engine will calculate exact batches and physical shelf pick locations.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let debounceTimer;
+
+  function reloadRecommendation() {
+    const medId = document.getElementById('medSelect').value;
+    const qty = document.getElementById('qtyInput').value || 1;
+    if (medId) {
+      window.location.href = `{{ url_for('movements.issue_stock') }}?medicine_id=${medId}&qty=${qty}`;
+    }
+  }
+
+  function debounceReload() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      reloadRecommendation();
+    }, 700);
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Add Storage Rack & Shelf{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <div>
+        <h4 class="fw-bold mb-1">Add Physical Storage Location</h4>
+        <p class="text-muted small mb-0">Define room, rack unit, and shelf coordinates for accurate batch tracking.</p>
+      </div>
+      <a href="{{ url_for('locations.list_locations') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Locations
+      </a>
+    </div>
+
+    <div class="card-custom">
+      <div class="card-custom-body p-4">
+        <form method="POST" action="{{ url_for('locations.add_location') }}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Storage Room / Ward <span class="text-danger">*</span></label>
+              <input type="text" name="room" list="roomSuggestions" class="form-control" placeholder="e.g. Main Pharmacy, Cold Storage A, Ward 3" required>
+              <datalist id="roomSuggestions">
+                <option value="Main Pharmacy">
+                <option value="Cold Storage Room A">
+                <option value="Inpatient Dispensary">
+                <option value="Emergency Storage">
+                <option value="Quarantine Room">
+              </datalist>
+            </div>
+
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">Rack Number <span class="text-danger">*</span></label>
+              <input type="text" name="rack" class="form-control" placeholder="e.g. R-01, Rack 2" required>
+            </div>
+
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">Shelf Number <span class="text-danger">*</span></label>
+              <input type="text" name="shelf" class="form-control" placeholder="e.g. S-1, Shelf B" required>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Unique Location Code</label>
+              <input type="text" name="code" class="form-control font-monospace" placeholder="e.g. PHARM-R01-S01 (leave blank to auto-generate)">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Maximum Capacity (Batch Slots)</label>
+              <input type="number" name="capacity" class="form-control" min="1" value="50" required>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Description / Special Requirements</label>
+              <textarea name="description" class="form-control" rows="3" placeholder="e.g. Temperature controlled (2°C - 8°C), Top shelf for antibiotic vials..."></textarea>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{{ url_for('locations.list_locations') }}" class="btn btn-light border">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="fa-solid fa-floppy-disk me-1"></i> Save Location
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+# Python & Virtual Environments
+venv/
+env/
+ENV/
+.venv/
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+.Python
+
+# Flask / SQLite Database
+instance/
+.webassets-cache
+*.sqlite3
+test_medichain360.db
+
+# Environment variables
+.env
+
+# IDE & Editor Settings
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+.idea/
+*.swp
+*.swo
+
+# Logs & Testing
+*.log
+.coverage
+htmlcov/
+.pytest_cache/

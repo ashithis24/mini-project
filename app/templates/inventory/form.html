@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Edit Medicine: {{ medicine.name }}{% else %}Register New Medicine{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <div>
+        <h4 class="fw-bold mb-1">{% if is_edit %}Edit Medicine Details{% else %}Register New Medicine{% endif %}</h4>
+        <p class="text-muted small mb-0">Maintain master catalog metadata, pharmaceutical specifications, and reorder levels.</p>
+      </div>
+      <a href="{{ url_for('inventory.list_medicines') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Inventory
+      </a>
+    </div>
+
+    <div class="card-custom">
+      <div class="card-custom-body p-4">
+        <form method="POST" action="{% if is_edit %}{{ url_for('inventory.edit_medicine', id=medicine.id) }}{% else %}{{ url_for('inventory.add_medicine') }}{% endif %}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Brand / Commercial Name <span class="text-danger">*</span></label>
+              <input type="text" name="name" class="form-control" placeholder="e.g. Augmentin 625mg, Lipitor 20mg" value="{{ medicine.name if medicine else '' }}" required>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Generic Name (Active Ingredient)</label>
+              <input type="text" name="generic_name" class="form-control" placeholder="e.g. Amoxicillin + Clavulanic Acid" value="{{ medicine.generic_name if medicine else '' }}">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Therapeutic Category <span class="text-danger">*</span></label>
+              <input type="text" name="category" list="categorySuggestions" class="form-control" placeholder="e.g. Antibiotics, Analgesics, Cardiology" value="{{ medicine.category if medicine else '' }}" required>
+              <datalist id="categorySuggestions">
+                <option value="Antibiotics">
+                <option value="Analgesics & Antipyretics">
+                <option value="Cardiovascular">
+                <option value="Antidiabetic">
+                <option value="Respiratory">
+                <option value="Gastrointestinal">
+                <option value="Neurology / Psychiatric">
+                <option value="Vitamins & Minerals">
+                <option value="Vaccines & Biologics">
+                <option value="Dermatology">
+              </datalist>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Manufacturer <span class="text-danger">*</span></label>
+              <input type="text" name="manufacturer" class="form-control" placeholder="e.g. Pfizer, Novartis, GlaxoSmithKline" value="{{ medicine.manufacturer if medicine else '' }}" required>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Dosage Form</label>
+              <select name="dosage_form" class="form-select">
+                {% set forms = ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Ointment', 'Inhaler', 'Eye Drops', 'IV Fluid'] %}
+                {% for f in forms %}
+                  <option value="{{ f }}" {% if medicine and medicine.dosage_form == f %}selected{% endif %}>{{ f }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Strength / Potency</label>
+              <input type="text" name="strength" class="form-control" placeholder="e.g. 500 mg, 10 mg/ml, 250 mcg" value="{{ medicine.strength if medicine else '' }}">
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Packaging Unit</label>
+              <select name="unit" class="form-select">
+                {% set units = ['Strips', 'Boxes', 'Bottles', 'Vials', 'Ampoules', 'Tubes'] %}
+                {% for u in units %}
+                  <option value="{{ u }}" {% if medicine and medicine.unit == u %}selected{% endif %}>{{ u }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Minimum Reorder Alert Level (Units)</label>
+              <input type="number" name="reorder_level" class="form-control" min="0" value="{{ medicine.reorder_level if medicine else 20 }}" required>
+              <div class="form-text">System will trigger low stock alert when usable inventory falls to or below this count.</div>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Clinical Notes / Storage Instructions</label>
+              <textarea name="description" class="form-control" rows="3" placeholder="Storage temperature (e.g. Store between 2°C to 8°C), usage guidelines...">{{ medicine.description if medicine else '' }}</textarea>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{{ url_for('inventory.list_medicines') }}" class="btn btn-light border">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="fa-solid fa-floppy-disk me-1"></i> {% if is_edit %}Save Changes{% else %}Create Medicine{% endif %}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Record Stock Disposal & Waste{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <div>
+        <h4 class="fw-bold mb-1">Record Stock Disposal & Waste Removal</h4>
+        <p class="text-muted small mb-0">Safely log the destruction, chemical neutralization, or incineration of expired or damaged batches.</p>
+      </div>
+      <a href="{{ url_for('movements.list_movements') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Movements
+      </a>
+    </div>
+
+    <div class="card-custom">
+      <div class="card-custom-body p-4">
+        <form method="POST" action="{{ url_for('movements.dispose_stock') }}">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Select Batch to Dispose <span class="text-danger">*</span></label>
+              <select name="batch_id" id="disposeBatchSelect" class="form-select" required onchange="updateDisposePreview()">
+                <option value="">-- Choose Batch --</option>
+                {% for b in batches %}
+                  <option value="{{ b.id }}" 
+                          data-qty="{{ b.quantity }}" 
+                          data-loc="{{ b.location_exact_display }}"
+                          data-exp="{{ b.expiry_date|format_date }}"
+                          data-is-exp="{{ b.is_expired }}"
+                          {% if prefill_batch_id == b.id %}selected{% endif %}>
+                    {{ b.medicine.name }} &bull; Batch #{{ b.batch_number }} (Qty: {{ b.quantity }}) &bull; Exp: {{ b.expiry_date|format_date }} {% if b.is_expired %}[EXPIRED]{% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-12" id="disposePreviewBox" style="display: none;">
+              <div class="alert alert-danger py-2 small mb-0">
+                <strong>Current Location:</strong> <span id="disposeLocText">—</span> | 
+                <strong>Remaining Quantity:</strong> <span id="disposeQtyText">—</span> | 
+                <strong>Expiry:</strong> <span id="disposeExpText">—</span>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Quantity to Dispose <span class="text-danger">*</span></label>
+              <input type="number" name="quantity" id="disposeQtyInput" class="form-control" min="1" value="1" required>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Disposal Authorization / Incineration Ref #</label>
+              <input type="text" name="reference_no" class="form-control font-monospace" placeholder="e.g. INCIN-2026-004">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Reason for Disposal <span class="text-danger">*</span></label>
+              <input type="text" name="reason" list="disposeReasons" class="form-control" placeholder="Select or type disposal reason..." required>
+              <datalist id="disposeReasons">
+                <option value="Expired medicine safely incinerated as clinical waste">
+                <option value="Chemical discoloration / seal broken during handling">
+                <option value="Cold chain breakdown / temperature breach during storage">
+                <option value="Batch recalled by regulatory authority">
+              </datalist>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{{ url_for('movements.list_movements') }}" class="btn btn-light border">Cancel</a>
+            <button type="submit" class="btn btn-danger px-4" onclick="return confirm('Confirm permanent disposal and removal from usable inventory?');">
+              <i class="fa-solid fa-trash-can me-1"></i> Authorize & Log Disposal
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function updateDisposePreview() {
+    const sel = document.getElementById('disposeBatchSelect');
+    const opt = sel.options[sel.selectedIndex];
+    const box = document.getElementById('disposePreviewBox');
+
+    if (opt && opt.value) {
+      document.getElementById('disposeLocText').textContent = opt.getAttribute('data-loc');
+      document.getElementById('disposeQtyText').textContent = opt.getAttribute('data-qty') + ' units';
+      document.getElementById('disposeExpText').textContent = opt.getAttribute('data-exp');
+      document.getElementById('disposeQtyInput').max = opt.getAttribute('data-qty');
+      document.getElementById('disposeQtyInput').value = opt.getAttribute('data-qty');
+      box.style.display = 'block';
+    } else {
+      box.style.display = 'none';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', updateDisposePreview);
+</script>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Storage Locations & Rack Management{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Smart Physical Storage & Rack Tracking</h3>
+    <p class="text-muted small mb-0">Map rooms, racks, and shelves to physical storage units with capacity tracking and QR label generation.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('locations.transfer_stock') }}" class="btn btn-primary">
+      <i class="fa-solid fa-arrow-right-arrow-left me-1"></i> Stock Transfer
+    </a>
+    <a href="{{ url_for('locations.add_location') }}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-plus me-1"></i> Add Storage Rack/Shelf
+    </a>
+  </div>
+</div>
+
+<!-- Locations Grid -->
+<div class="row g-4">
+  {% for loc in locations %}
+  <div class="col-lg-4 col-md-6">
+    <div class="card-custom h-100">
+      <div class="card-custom-header">
+        <div>
+          <span class="badge bg-light text-dark border font-monospace">{{ loc.code }}</span>
+          <h5 class="mt-1 mb-0">{{ loc.room }}</h5>
+        </div>
+        <button class="btn btn-sm btn-light border p-1" data-bs-toggle="modal" data-bs-target="#qrLocModal{{ loc.id }}" title="View Rack QR Code">
+          <i class="fa-solid fa-qrcode text-primary fs-5"></i>
+        </button>
+      </div>
+
+      <div class="card-custom-body">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="text-muted small fw-semibold">Rack & Shelf:</span>
+          <span class="location-tag">
+            <i class="fa-solid fa-cubes text-primary"></i> Rack {{ loc.rack }} &bull; Shelf {{ loc.shelf }}
+          </span>
+        </div>
+
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <span class="text-muted small fw-semibold">Batches Stored:</span>
+          <span class="fw-bold text-dark">{{ loc.batch_count }} / {{ loc.capacity }} <small class="text-muted">capacity</small></span>
+        </div>
+
+        <!-- Capacity Bar -->
+        {% set pct = (loc.batch_count / loc.capacity * 100) if loc.capacity > 0 else 0 %}
+        <div class="progress mb-2" style="height: 7px;">
+          <div class="progress-bar {% if pct > 85 %}bg-danger{% elif pct > 60 %}bg-warning{% else %}bg-primary{% endif %}" style="width: {{ pct }}%;"></div>
+        </div>
+        <div class="d-flex justify-content-between text-muted" style="font-size: 0.75rem;">
+          <span>{{ loc.total_units }} total units</span>
+          <span>{{ pct|round(1) }}% full</span>
+        </div>
+
+        {% if loc.description %}
+          <div class="small text-muted mt-2 fst-italic">{{ loc.description }}</div>
+        {% endif %}
+      </div>
+
+      <div class="card-footer bg-white border-top p-3 d-flex justify-content-between align-items-center">
+        <a href="{{ url_for('locations.view_location', id=loc.id) }}" class="btn btn-sm btn-outline-primary">
+          <i class="fa-solid fa-eye me-1"></i> Inspect Rack
+        </a>
+        <a href="{{ url_for('locations.qr_sheet', id=loc.id) }}" class="btn btn-sm btn-light border" title="Print Rack QR Sheet">
+          <i class="fa-solid fa-print me-1"></i> Print Label
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Modal for Location -->
+  <div class="modal fade" id="qrLocModal{{ loc.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fs-6 fw-bold"><i class="fa-solid fa-qrcode text-primary me-2"></i>Location Shelf QR Code: {{ loc.code }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body text-center p-4">
+          <div class="qr-preview-box mb-3">
+            <img src="{{ location_qrs[loc.id] }}" alt="Rack QR" class="img-fluid">
+            <div class="font-monospace fw-bold fs-5 mt-1">{{ loc.code }}</div>
+            <div class="small text-muted">{{ loc.display_name }}</div>
+          </div>
+          <p class="small text-muted mb-0">Attach this QR label to the physical shelf. Scanning identifies stored batches instantly.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <a href="{{ url_for('locations.qr_sheet', id=loc.id) }}" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-print me-1"></i> Print Shelf Label
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="card-custom text-center py-5">
+      <i class="fa-solid fa-cubes-stacked text-muted fs-1 mb-3"></i>
+      <h5>No storage locations registered.</h5>
+      <p class="text-muted small">Configure your pharmacy rooms, racks, and shelves to track exact medicine locations.</p>
+      <a href="{{ url_for('locations.add_location') }}" class="btn btn-primary btn-sm">Add First Storage Location</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

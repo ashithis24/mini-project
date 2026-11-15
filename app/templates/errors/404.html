@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Page Not Found - MediChain 360{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+  <div class="col-md-6 text-center">
+    <div class="fs-1 text-primary mb-3">
+      <i class="fa-solid fa-compass-drafting"></i> 404
+    </div>
+    <h3 class="fw-bold">Page or Resource Not Found</h3>
+    <p class="text-muted">The requested page or medicine record does not exist in the MediChain 360 catalog.</p>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary">
+      <i class="fa-solid fa-house me-1"></i> Return to Dashboard
+    </a>
+  </div>
+</div>
+{% endblock %}

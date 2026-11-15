@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dashboard{% endblock %} - MediChain 360</title>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5.3 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- FontAwesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<div class="app-wrapper">
+  <!-- Sidebar Navigation -->
+  <aside class="sidebar">
+    <a href="{{ url_for('dashboard.index') }}" class="sidebar-brand">
+      <div class="brand-icon">
+        <i class="fa-solid fa-prescription-bottle-medical"></i>
+      </div>
+      <div class="brand-text">
+        <h5>MediChain 360</h5>
+        <small>Smart Medicine Inventory</small>
+      </div>
+    </a>
+
+    <ul class="sidebar-menu">
+      <li class="menu-header">Overview</li>
+      <li>
+        <a href="{{ url_for('dashboard.index') }}" class="sidebar-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}">
+          <i class="fa-solid fa-chart-pie"></i>
+          <span>Dashboard</span>
+        </a>
+      </li>
+
+      <li class="menu-header">Inventory Control</li>
+      <li>
+        <a href="{{ url_for('inventory.list_medicines') }}" class="sidebar-link {% if 'inventory.list' in request.endpoint or 'inventory.view' in request.endpoint %}active{% endif %}">
+          <i class="fa-solid fa-pills"></i>
+          <span>Medicines & Batches</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('inventory.add_medicine') }}" class="sidebar-link {% if request.endpoint == 'inventory.add_medicine' %}active{% endif %}">
+          <i class="fa-solid fa-plus-circle"></i>
+          <span>Add Medicine</span>
+        </a>
+      </li>
+
+      <li class="menu-header">Expiry Intelligence</li>
+      <li>
+        <a href="{{ url_for('expiry.monitor') }}" class="sidebar-link {% if request.endpoint == 'expiry.monitor' %}active{% endif %}">
+          <i class="fa-solid fa-calendar-xmark"></i>
+          <span>Expiry Monitor</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('expiry.notifications') }}" class="sidebar-link {% if request.endpoint == 'expiry.notifications' %}active{% endif %}">
+          <i class="fa-solid fa-bell"></i>
+          <span>Alerts Centre</span>
+          {% if unread_alerts_count > 0 %}
+            <span class="badge rounded-pill bg-danger ms-auto">{{ unread_alerts_count }}</span>
+          {% endif %}
+        </a>
+      </li>
+
+      <li class="menu-header">Physical Storage</li>
+      <li>
+        <a href="{{ url_for('locations.list_locations') }}" class="sidebar-link {% if request.endpoint == 'locations.list_locations' or request.endpoint == 'locations.view_location' %}active{% endif %}">
+          <i class="fa-solid fa-cubes-stacked"></i>
+          <span>Racks & Shelves</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('locations.transfer_stock') }}" class="sidebar-link {% if request.endpoint == 'locations.transfer_stock' %}active{% endif %}">
+          <i class="fa-solid fa-arrow-right-arrow-left"></i>
+          <span>Rack Stock Transfer</span>
+        </a>
+      </li>
+
+      <li class="menu-header">Movement & Dispensing</li>
+      <li>
+        <a href="{{ url_for('movements.issue_stock') }}" class="sidebar-link {% if request.endpoint == 'movements.issue_stock' %}active{% endif %}">
+          <i class="fa-solid fa-hand-holding-medical"></i>
+          <span>FEFO Dispense</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('movements.list_movements') }}" class="sidebar-link {% if request.endpoint == 'movements.list_movements' %}active{% endif %}">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Movement History</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('movements.dispose_stock') }}" class="sidebar-link {% if request.endpoint == 'movements.dispose_stock' %}active{% endif %}">
+          <i class="fa-solid fa-trash-can"></i>
+          <span>Waste / Disposal</span>
+        </a>
+      </li>
+
+      <li class="menu-header">Reports & Analytics</li>
+      <li>
+        <a href="{{ url_for('reports.slow_moving') }}" class="sidebar-link {% if request.endpoint == 'reports.slow_moving' %}active{% endif %}">
+          <i class="fa-solid fa-hourglass-half"></i>
+          <span>Slow-Moving Stock</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('reports.wastage_report') }}" class="sidebar-link {% if request.endpoint == 'reports.wastage_report' %}active{% endif %}">
+          <i class="fa-solid fa-file-invoice-dollar"></i>
+          <span>Wastage & Loss</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('reports.inventory_summary') }}" class="sidebar-link {% if request.endpoint == 'reports.inventory_summary' %}active{% endif %}">
+          <i class="fa-solid fa-file-lines"></i>
+          <span>Inventory Valuation</span>
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="d-flex align-items-center gap-2">
+        <div class="avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; font-weight: 600;">
+          {{ current_user.full_name[:1] if current_user.is_authenticated else 'U' }}
+        </div>
+        <div class="overflow-hidden me-auto">
+          <div class="text-white small fw-bold text-truncate">{{ current_user.full_name if current_user.is_authenticated else 'Guest User' }}</div>
+          <span class="badge bg-secondary" style="font-size: 0.65rem; text-transform: uppercase;">{{ current_user.role if current_user.is_authenticated else 'Offline' }}</span>
+        </div>
+        <a href="{{ url_for('auth.logout') }}" class="text-muted text-hover-white p-1" title="Logout">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Body -->
+  <div class="main-wrapper">
+    <!-- Top Navbar -->
+    <header class="top-navbar">
+      <div class="d-flex align-items-center gap-3">
+        <button class="btn btn-sm btn-light border d-lg-none" id="sidebarToggle">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <span class="text-muted small d-none d-md-inline">
+          <i class="fa-regular fa-clock me-1 text-primary"></i>
+          System Date: <strong>{{ config.CURRENT_DATE or '2026-11-10' }}</strong> | MediChain 360 v2.0
+        </span>
+      </div>
+
+      <div class="d-flex align-items-center gap-3">
+        <!-- Automated Expiry Check Trigger -->
+        <form action="{{ url_for('expiry.check_now') }}" method="POST" class="m-0">
+          <button type="submit" class="btn btn-sm btn-outline-primary" title="Trigger automated daily expiry and alert scan">
+            <i class="fa-solid fa-arrows-rotate me-1"></i> Scan Expiry Now
+          </button>
+        </form>
+
+        <!-- Notification Bell -->
+        <a href="{{ url_for('expiry.notifications') }}" class="btn btn-sm btn-light border position-relative" title="Notifications">
+          <i class="fa-regular fa-bell"></i>
+          {% if unread_alerts_count > 0 %}
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
+              {{ unread_alerts_count }}
+            </span>
+          {% endif %}
+        </a>
+
+        <!-- User Dropdown -->
+        <div class="dropdown">
+          <button class="btn btn-sm btn-light border dropdown-toggle d-flex align-items-center gap-2" data-bs-toggle="dropdown">
+            <i class="fa-solid fa-user-doctor text-primary"></i>
+            <span class="d-none d-sm-inline">{{ current_user.username if current_user.is_authenticated else 'User' }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+            <li><h6 class="dropdown-header">Signed in as <strong>{{ current_user.role if current_user.is_authenticated else 'Guest' }}</strong></h6></li>
+            <li><a class="dropdown-item" href="{{ url_for('reports.inventory_summary') }}"><i class="fa-solid fa-chart-line me-2 text-muted"></i>Inventory Summary</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="fa-solid fa-power-off me-2"></i>Sign Out</a></li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <!-- Page Body -->
+    <main class="page-content">
+      <!-- Flash Messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show shadow-sm mb-4" role="alert">
+              <div class="d-flex align-items-center gap-2">
+                {% if category == 'success' %}
+                  <i class="fa-solid fa-circle-check fs-5 text-success"></i>
+                {% elif category == 'danger' or category == 'error' %}
+                  <i class="fa-solid fa-triangle-exclamation fs-5 text-danger"></i>
+                {% elif category == 'warning' %}
+                  <i class="fa-solid fa-circle-exclamation fs-5 text-warning"></i>
+                {% else %}
+                  <i class="fa-solid fa-circle-info fs-5 text-info"></i>
+                {% endif %}
+                <div>{{ message }}</div>
+              </div>
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <!-- Content Injection -->
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<!-- Bootstrap 5 Bundle JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Chart.js 4.4 -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+  // Mobile sidebar toggle
+  const sidebarToggle = document.getElementById('sidebarToggle');
+  if (sidebarToggle) {
+    sidebarToggle.addEventListener('click', () => {
+      document.querySelector('.sidebar').classList.toggle('d-none');
+    });
+  }
+</script>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>

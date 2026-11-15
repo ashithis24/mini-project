@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Edit Batch #{{ batch.batch_number }}{% else %}Add Batch: {{ medicine.name }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <div>
+        <h4 class="fw-bold mb-1">{% if is_edit %}Edit Batch #{{ batch.batch_number }}{% else %}Add New Inventory Batch{% endif %}</h4>
+        <p class="text-muted small mb-0">For medicine: <strong>{{ medicine.name }}</strong> ({{ medicine.category }})</p>
+      </div>
+      <a href="{{ url_for('inventory.view_medicine', id=medicine.id) }}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Medicine
+      </a>
+    </div>
+
+    <div class="card-custom">
+      <div class="card-custom-body p-4">
+        <form method="POST" action="{% if is_edit %}{{ url_for('inventory.edit_batch', batch_id=batch.id) }}{% else %}{{ url_for('inventory.add_batch', id=medicine.id) }}{% endif %}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Batch Identifier / Lot Number <span class="text-danger">*</span></label>
+              <input type="text" name="batch_number" class="form-control font-monospace" placeholder="e.g. BAT-2026-9021" value="{{ batch.batch_number if batch else '' }}" required>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Stock Quantity ({{ medicine.unit }}) <span class="text-danger">*</span></label>
+              <input type="number" name="quantity" class="form-control" min="0" value="{{ batch.quantity if batch else 100 }}" required>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Manufacturing Date <span class="text-danger">*</span></label>
+              <input type="date" name="manufacturing_date" id="mfgDate" class="form-control" value="{{ batch.manufacturing_date|format_date if batch else '' }}" required>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Expiry Date <span class="text-danger">*</span></label>
+              <input type="date" name="expiry_date" id="expDate" class="form-control" value="{{ batch.expiry_date|format_date if batch else '' }}" required>
+              <div class="form-text text-muted">MediChain dynamically calculates shelf life & colour status from this date.</div>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Storage Location (Room &rarr; Rack &rarr; Shelf) <span class="text-danger">*</span></label>
+              <select name="location_id" class="form-select" required>
+                <option value="">-- Select Rack & Shelf --</option>
+                {% for loc in locations %}
+                  <option value="{{ loc.id }}" {% if batch and batch.location_id == loc.id %}selected{% endif %}>
+                    {{ loc.display_name }} ({{ loc.code }}) &bull; Cap: {{ loc.batch_count }}/{{ loc.capacity }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Unit Purchase Price ($)</label>
+              <input type="number" step="0.01" name="purchase_price" class="form-control" value="{{ batch.purchase_price if batch else '10.00' }}">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Unit Selling / Dispensing Price ($)</label>
+              <input type="number" step="0.01" name="selling_price" class="form-control" value="{{ batch.selling_price if batch else '15.00' }}">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Batch Notes / Supplier Invoice Ref</label>
+              <input type="text" name="notes" class="form-control" placeholder="e.g. Supplier PO-8812, Temperature logged 4°C" value="{{ batch.notes if batch else '' }}">
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{{ url_for('inventory.view_medicine', id=medicine.id) }}" class="btn btn-light border">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="fa-solid fa-floppy-disk me-1"></i> {% if is_edit %}Save Batch Updates{% else %}Save & Intake Batch{% endif %}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

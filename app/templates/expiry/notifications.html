@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Expiry Notification & Safety Centre{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Expiry Notification & Alert Command</h3>
+    <p class="text-muted small mb-0">Actionable alerts for expired and nearing-expiry medicines. Records staff acknowledgments and mitigation actions.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <form action="{{ url_for('expiry.check_now') }}" method="POST" class="m-0">
+      <button type="submit" class="btn btn-outline-primary">
+        <i class="fa-solid fa-arrows-rotate me-1"></i> Trigger Expiry Audit
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Filter Tabs -->
+<div class="card-custom mb-4">
+  <div class="card-custom-body p-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <ul class="nav nav-pills gap-1">
+        <li class="nav-item">
+          <a class="nav-link {% if current_status == 'unread' %}active bg-danger text-white{% endif %}" href="{{ url_for('expiry.notifications', status='unread', type=current_type) }}">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i> Active Alerts <span class="badge bg-white text-danger ms-1">{{ unread_count }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if current_status == 'acknowledged' %}active bg-success text-white{% endif %}" href="{{ url_for('expiry.notifications', status='acknowledged', type=current_type) }}">
+            <i class="fa-solid fa-circle-check me-1"></i> Acknowledged <span class="badge bg-secondary ms-1">{{ ack_count }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if current_status == 'all' %}active{% endif %}" href="{{ url_for('expiry.notifications', status='all', type=current_type) }}">
+            All Notifications
+          </a>
+        </li>
+      </ul>
+
+      <div class="d-flex gap-2">
+        <select class="form-select form-select-sm" onchange="window.location.href='{{ url_for('expiry.notifications', status=current_status) }}&type=' + this.value">
+          <option value="all" {% if current_type == 'all' %}selected{% endif %}>All Alert Types</option>
+          <option value="expired" {% if current_type == 'expired' %}selected{% endif %}>Expired Stock (Red)</option>
+          <option value="near_expiry_yellow" {% if current_type == 'near_expiry_yellow' %}selected{% endif %}>Critical Expiry &le; 4 Mo</option>
+          <option value="near_expiry_amber" {% if current_type == 'near_expiry_amber' %}selected{% endif %}>Expiry Watch 4–6 Mo</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Alerts Stream -->
+<div class="row g-3">
+  {% for n in notifications %}
+  <div class="col-12">
+    <div class="card-custom p-3 {% if not n.is_acknowledged %}{% if n.severity == 'critical' %}border-red-indicator bg-danger-subtle{% else %}border-yellow-indicator bg-warning-subtle{% endif %}{% else %}border-start border-4 border-secondary{% endif %}">
+      <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+        <div class="d-flex gap-3">
+          <div class="fs-3 mt-1 {% if n.severity == 'critical' %}text-danger{% elif n.severity == 'warning' %}text-warning-emphasis{% else %}text-info{% endif %}">
+            {% if n.severity == 'critical' %}
+              <i class="fa-solid fa-triangle-exclamation"></i>
+            {% elif n.severity == 'warning' %}
+              <i class="fa-solid fa-clock-rotate-left"></i>
+            {% else %}
+              <i class="fa-solid fa-circle-info"></i>
+            {% endif %}
+          </div>
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <h5 class="fw-bold mb-0 text-dark">{{ n.title }}</h5>
+              <span class="badge {{ n.severity_badge_class }} text-uppercase">{{ n.notification_type|replace('_', ' ') }}</span>
+              {% if n.is_acknowledged %}
+                <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i> Acknowledged</span>
+              {% else %}
+                <span class="badge bg-danger">Pending Action</span>
+              {% endif %}
+            </div>
+
+            <p class="mb-2 text-dark">{{ n.message }}</p>
+
+            <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+              <span><i class="fa-regular fa-clock me-1"></i> Generated: {{ n.created_at|format_date('%Y-%m-%d %H:%M') }}</span>
+              {% if n.batch %}
+                <span>
+                  <i class="fa-solid fa-box-archive me-1"></i> Batch Stock: <strong>{{ n.batch.quantity }}</strong> units
+                </span>
+                <span>
+                  <i class="fa-solid fa-location-dot text-danger me-1"></i> Stored At: 
+                  <span class="location-tag ms-1">{{ n.batch.location_exact_display }}</span>
+                </span>
+              {% endif %}
+            </div>
+
+            {% if n.is_acknowledged %}
+              <div class="mt-2 p-2 bg-white rounded border small">
+                <span class="text-success fw-bold"><i class="fa-solid fa-user-check me-1"></i> Action Recorded:</span> {{ n.action_taken }}
+                <span class="text-muted ms-2">(by {{ n.acknowledged_user.full_name if n.acknowledged_user else 'Staff' }} on {{ n.acknowledged_at|format_date('%Y-%m-%d %H:%M') }})</span>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="d-flex flex-column align-items-end gap-2 ms-auto">
+          {% if not n.is_acknowledged %}
+            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#ackModal{{ n.id }}">
+              <i class="fa-solid fa-check me-1"></i> Acknowledge & Action
+            </button>
+          {% endif %}
+          {% if n.batch %}
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('locations.transfer_stock', batch_id=n.batch.id) }}" class="btn btn-outline-secondary btn-sm" title="Move Rack">
+                <i class="fa-solid fa-arrow-right-arrow-left me-1"></i> Relocate
+              </a>
+              {% if n.batch.is_expired %}
+                <a href="{{ url_for('movements.dispose_stock', batch_id=n.batch.id) }}" class="btn btn-outline-danger btn-sm" title="Dispose Expired Units">
+                  <i class="fa-solid fa-trash-can me-1"></i> Dispose
+                </a>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Acknowledge Alert Modal -->
+  <div class="modal fade" id="ackModal{{ n.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form action="{{ url_for('expiry.acknowledge_notification', id=n.id) }}" method="POST">
+          <div class="modal-header">
+            <h5 class="modal-title fs-6 fw-bold"><i class="fa-solid fa-shield-virus text-primary me-2"></i>Acknowledge Alert & Record Action</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body p-4">
+            <div class="alert alert-light border small mb-3">
+              <strong>Alert:</strong> {{ n.title }}<br>
+              {% if n.batch %}
+                <strong>Location:</strong> {{ n.batch.location_exact_display }}<br>
+                <strong>Batch Stock:</strong> {{ n.batch.quantity }} units
+              {% endif %}
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Action Taken / Resolution Notes <span class="text-danger">*</span></label>
+              <input type="text" name="action_taken" list="actionOptions" class="form-control" placeholder="Select or type action taken..." required>
+              <datalist id="actionOptions">
+                <option value="Quarantined batch to cold room safe shelf">
+                <option value="Disposed and recorded in waste register">
+                <option value="Supplier return authorization requested">
+                <option value="Prioritized for immediate dispensing via FEFO">
+                <option value="Applied promotional markdown to accelerate turnover">
+                <option value="Physical batch inspected and verified">
+              </datalist>
+            </div>
+
+            {% if n.batch %}
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Update Batch Status</label>
+              <select name="batch_action" class="form-select">
+                <option value="none">Keep current batch status ({{ n.batch.status }})</option>
+                <option value="quarantine">Move Batch to Quarantine (Blocks Issuance)</option>
+                <option value="dispose">Mark Batch as Disposed (Zero out inventory)</option>
+              </select>
+            </div>
+            {% endif %}
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm">
+              <i class="fa-solid fa-floppy-disk me-1"></i> Save Acknowledgment
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="card-custom text-center py-5">
+      <i class="fa-solid fa-circle-check text-success fs-1 mb-3"></i>
+      <h5>All clear! No alerts matching the current view.</h5>
+      <p class="text-muted small">Daily expiry audits will automatically populate this center when batches reach 180 days to expiry.</p>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

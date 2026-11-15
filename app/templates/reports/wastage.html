@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Expiry Wastage & Financial Loss Report{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Expiry Wastage & Financial Loss Audit</h3>
+    <p class="text-muted small mb-0">Quantify financial losses from expired inventory and authorized clinical waste disposals.</p>
+  </div>
+  <a href="{{ url_for('movements.dispose_stock') }}" class="btn btn-danger">
+    <i class="fa-solid fa-trash-can me-1"></i> Log Waste Disposal
+  </a>
+</div>
+
+<!-- Losses Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card-custom p-3 h-100 border-red-indicator">
+      <div class="kpi-label text-danger">Combined Loss (Expired + Disposed)</div>
+      <div class="kpi-value text-danger">${{ "{:,.2f}".format(grand_total_loss) }}</div>
+      <small class="text-muted">Total financial loss calculated at cost</small>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card-custom p-3 h-100 border-start border-4 border-warning">
+      <div class="kpi-label text-warning-emphasis">Expired Stock Pending Disposal</div>
+      <div class="kpi-value text-warning-emphasis">${{ "{:,.2f}".format(total_expired_loss) }}</div>
+      <small class="text-muted">{{ total_expired_units }} units currently expired on shelves</small>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card-custom p-3 h-100 border-start border-4 border-dark">
+      <div class="kpi-label text-dark">Formally Disposed & Incinerated</div>
+      <div class="kpi-value text-dark">${{ "{:,.2f}".format(total_disposed_loss) }}</div>
+      <small class="text-muted">{{ total_disposed_units }} units disposed to date</small>
+    </div>
+  </div>
+</div>
+
+<!-- Section 1: Expired Stock Pending Disposal -->
+<div class="card-custom mb-4">
+  <div class="card-custom-header bg-danger-subtle">
+    <h5 class="text-danger fw-bold"><i class="fa-solid fa-triangle-exclamation me-2"></i>Currently Expired Batches on Shelves</h5>
+    <span class="badge bg-danger">{{ expired_batches|length }} batches</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-custom table-hover">
+      <thead>
+        <tr>
+          <th>Medicine Name</th>
+          <th>Batch Number</th>
+          <th>Expired Units</th>
+          <th>Unit Cost</th>
+          <th>Financial Loss</th>
+          <th>Expiry Date</th>
+          <th>Exact Physical Location</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in expired_batches %}
+        <tr class="table-danger-subtle">
+          <td>
+            <a href="{{ url_for('inventory.view_medicine', id=b.medicine.id) }}" class="fw-bold text-dark text-decoration-none">
+              {{ b.medicine.name }}
+            </a>
+          </td>
+          <td>
+            <span class="font-monospace fw-bold">{{ b.batch_number }}</span>
+          </td>
+          <td><strong>{{ b.quantity }}</strong></td>
+          <td>{{ b.purchase_price|currency }}</td>
+          <td class="text-danger fw-bold">
+            ${{ "{:,.2f}".format(b.quantity * (b.purchase_price or 0)) }}
+          </td>
+          <td>
+            <span class="badge bg-danger">{{ b.expiry_date|format_date }}</span>
+          </td>
+          <td>
+            <span class="location-tag">
+              <i class="fa-solid fa-location-dot text-danger"></i> {{ b.location_exact_display }}
+            </span>
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('movements.dispose_stock', batch_id=b.id) }}" class="btn btn-sm btn-danger">
+              <i class="fa-solid fa-trash-can me-1"></i> Dispose Now
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center py-4 text-muted">
+            <i class="fa-solid fa-circle-check text-success fs-3 mb-2 d-block"></i>
+            No expired stock is lingering on shelves.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Section 2: Disposed Movements Register -->
+<div class="card-custom">
+  <div class="card-custom-header">
+    <h5><i class="fa-solid fa-receipt me-2 text-dark"></i>Historical Waste & Disposal Register</h5>
+    <span class="badge bg-light text-dark border">{{ disposed_movements|length }} disposal transactions</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-custom table-hover">
+      <thead>
+        <tr>
+          <th>Disposal Date</th>
+          <th>Medicine</th>
+          <th>Batch #</th>
+          <th>Units</th>
+          <th>Disposed Value</th>
+          <th>Disposal Ref #</th>
+          <th>Reason</th>
+          <th>Authorized By</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in disposed_movements %}
+        <tr>
+          <td class="text-muted small">{{ m.timestamp|format_date('%Y-%m-%d %H:%M') }}</td>
+          <td>
+            <span class="fw-semibold">{{ m.batch.medicine.name if (m.batch and m.batch.medicine) else 'N/A' }}</span>
+          </td>
+          <td>
+            <span class="font-monospace">{{ m.batch.batch_number if m.batch else 'N/A' }}</span>
+          </td>
+          <td><strong>{{ m.quantity }}</strong></td>
+          <td class="text-danger fw-bold">
+            ${{ "{:,.2f}".format(m.quantity * (m.batch.purchase_price if m.batch and m.batch.purchase_price else 0)) }}
+          </td>
+          <td><span class="font-monospace small">{{ m.reference_no or '—' }}</span></td>
+          <td class="small text-muted">{{ m.reason or 'Clinical waste disposal' }}</td>
+          <td class="small">{{ m.user.full_name if m.user else 'System' }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center py-4 text-muted">No disposal records found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

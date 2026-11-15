@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% block title %}{{ medicine.name }} - Details & Batches{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <div class="d-flex align-items-center gap-2">
+      <h3 class="fw-bold mb-0">{{ medicine.name }}</h3>
+      <span class="badge bg-light text-dark border">{{ medicine.category }}</span>
+      {% if medicine.is_low_stock %}
+        <span class="badge bg-warning text-dark"><i class="fa-solid fa-triangle-exclamation me-1"></i> Low Stock</span>
+      {% endif %}
+    </div>
+    <p class="text-muted small mb-0">{{ medicine.generic_name or 'No generic specified' }} &bull; {{ medicine.manufacturer }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('movements.issue_stock', medicine_id=medicine.id) }}" class="btn btn-primary">
+      <i class="fa-solid fa-hand-holding-medical me-1"></i> FEFO Dispense
+    </a>
+    <a href="{{ url_for('inventory.add_batch', id=medicine.id) }}" class="btn btn-success">
+      <i class="fa-solid fa-plus me-1"></i> Add New Batch
+    </a>
+    <a href="{{ url_for('inventory.edit_medicine', id=medicine.id) }}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-pen"></i> Edit
+    </a>
+  </div>
+</div>
+
+<!-- Specs and Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100">
+      <div class="kpi-label">Usable In-Stock</div>
+      <div class="fs-3 fw-bold {% if medicine.is_low_stock %}text-danger{% else %}text-success{% endif %}">
+        {{ medicine.total_stock }} <span class="fs-6 fw-normal text-muted">{{ medicine.unit }}</span>
+      </div>
+      <small class="text-muted">Threshold: {{ medicine.reorder_level }} {{ medicine.unit }}</small>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100">
+      <div class="kpi-label">Total Batches</div>
+      <div class="fs-3 fw-bold text-dark">{{ batches|length }}</div>
+      <small class="text-muted">{{ medicine.active_batches|length }} active, {{ medicine.expired_batches_count }} expired</small>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100">
+      <div class="kpi-label">Dosage & Strength</div>
+      <div class="fs-4 fw-bold text-dark">{{ medicine.dosage_form }}</div>
+      <small class="text-muted">Strength: {{ medicine.strength or 'Standard' }}</small>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100">
+      <div class="kpi-label">Earliest Expiry Batch</div>
+      {% if medicine.usable_batches_fefo %}
+        {% set earliest = medicine.usable_batches_fefo[0] %}
+        <div class="fs-5 fw-bold text-warning-emphasis">{{ earliest.expiry_date|format_date }}</div>
+        <small class="text-muted">Batch #{{ earliest.batch_number }} ({{ earliest.days_remaining }} days)</small>
+      {% else %}
+        <div class="fs-6 text-muted mt-2">No usable stock available</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if medicine.description %}
+<div class="alert alert-light border shadow-sm mb-4">
+  <div class="small fw-bold text-muted mb-1"><i class="fa-solid fa-circle-info me-1 text-primary"></i> Storage & Clinical Notes:</div>
+  <div>{{ medicine.description }}</div>
+</div>
+{% endif %}
+
+<!-- Batches Table -->
+<div class="card-custom mb-4">
+  <div class="card-custom-header">
+    <div>
+      <h5 class="mb-0"><i class="fa-solid fa-boxes-stacked me-2 text-primary"></i>Batch Inventory & Storage Tracking</h5>
+      <small class="text-muted">Batches sorted by FEFO (First Expiry, First Out) algorithm.</small>
+    </div>
+    <span class="badge bg-light text-dark border">{{ batches|length }} total batch records</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-custom table-hover">
+      <thead>
+        <tr>
+          <th>Batch Number</th>
+          <th>Stock (Current / Init)</th>
+          <th>Expiry Status</th>
+          <th>Expiry Date</th>
+          <th>Mfg Date</th>
+          <th>Physical Location</th>
+          <th>Unit Price</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in batches %}
+        <tr class="{% if b.is_expired %}table-danger-subtle{% elif b.expiry_status == 'yellow' %}table-warning-subtle{% endif %}">
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <button class="btn btn-sm btn-light border p-1" data-bs-toggle="modal" data-bs-target="#qrModal{{ b.id }}" title="View / Print Batch QR Code">
+                <i class="fa-solid fa-qrcode text-primary"></i>
+              </button>
+              <span class="font-monospace fw-bold">{{ b.batch_number }}</span>
+            </div>
+            {% if b.notes %}
+              <div class="small text-muted fst-italic">{{ b.notes }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ b.quantity }}</strong> <span class="text-muted">/ {{ b.initial_quantity }} {{ medicine.unit }}</span>
+          </td>
+          <td>
+            <span class="badge {{ b.expiry_badge_class }}">{{ b.expiry_label }}</span>
+          </td>
+          <td>
+            <strong>{{ b.expiry_date|format_date }}</strong>
+          </td>
+          <td class="text-muted small">
+            {{ b.manufacturing_date|format_date }}
+          </td>
+          <td>
+            <span class="location-tag">
+              <i class="fa-solid fa-location-dot text-danger"></i>
+              {{ b.location_exact_display }}
+            </span>
+          </td>
+          <td class="small">
+            <div>Cost: {{ b.purchase_price|currency }}</div>
+            <div class="text-muted">Sell: {{ b.selling_price|currency }}</div>
+          </td>
+          <td>
+            {% if b.status == 'active' %}
+              {% if b.is_expired %}
+                <span class="badge bg-danger">EXPIRED (LOCKED)</span>
+              {% else %}
+                <span class="badge bg-success">Active</span>
+              {% endif %}
+            {% elif b.status == 'quarantined' %}
+              <span class="badge bg-warning text-dark"><i class="fa-solid fa-ban me-1"></i> Quarantined</span>
+            {% elif b.status == 'disposed' %}
+              <span class="badge bg-dark">Disposed</span>
+            {% elif b.status == 'depleted' %}
+              <span class="badge bg-secondary">Depleted</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('locations.transfer_stock', batch_id=b.id) }}" class="btn btn-outline-secondary" title="Relocate to another Rack">
+                <i class="fa-solid fa-arrow-right-arrow-left"></i>
+              </a>
+              {% if b.status == 'active' and not b.is_expired %}
+                <form action="{{ url_for('inventory.quarantine_batch', batch_id=b.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Quarantine this batch? It will be blocked from dispensing.')">
+                  <button type="submit" class="btn btn-outline-warning" title="Quarantine Batch">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                  </button>
+                </form>
+              {% elif b.status == 'quarantined' and not b.is_expired %}
+                <form action="{{ url_for('inventory.activate_batch', batch_id=b.id) }}" method="POST" class="d-inline">
+                  <button type="submit" class="btn btn-outline-success" title="Restore to Active">
+                    <i class="fa-solid fa-check"></i>
+                  </button>
+                </form>
+              {% endif %}
+              <a href="{{ url_for('inventory.edit_batch', batch_id=b.id) }}" class="btn btn-outline-secondary" title="Edit Batch">
+                <i class="fa-solid fa-pen"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+
+        <!-- QR Code Modal for Batch -->
+        <div class="modal fade" id="qrModal{{ b.id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title fs-6"><i class="fa-solid fa-qrcode text-primary me-2"></i>Batch Label QR Code</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body text-center p-4">
+                <div class="qr-preview-box mb-3">
+                  <img src="{{ batch_qrs[b.id] }}" alt="Batch QR Code" class="img-fluid">
+                  <div class="font-monospace fw-bold">{{ b.batch_number }}</div>
+                  <div class="small text-muted">{{ medicine.name }}</div>
+                </div>
+                <div class="text-start bg-light p-3 rounded small">
+                  <div><strong>Location:</strong> {{ b.location_exact_display }}</div>
+                  <div><strong>Expiry Date:</strong> {{ b.expiry_date|format_date }} ({{ b.expiry_label }})</div>
+                  <div><strong>Quantity:</strong> {{ b.quantity }} {{ medicine.unit }}</div>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+                  <i class="fa-solid fa-print me-1"></i> Print Label
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <tr>
+          <td colspan="9" class="text-center py-5 text-muted">
+            <i class="fa-solid fa-box-open fs-2 mb-2 text-secondary d-block"></i>
+            No batches recorded yet for this medicine.
+            <div class="mt-2">
+              <a href="{{ url_for('inventory.add_batch', id=medicine.id) }}" class="btn btn-sm btn-success">Add Initial Batch</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Danger Zone: Delete Medicine -->
+<div class="card-custom border-danger-subtle bg-danger-subtle p-3">
+  <div class="d-flex align-items-center justify-content-between">
+    <div>
+      <h6 class="fw-bold text-danger mb-1"><i class="fa-solid fa-trash-can me-1"></i> Delete Medicine Record</h6>
+      <small class="text-danger">Medicine can only be deleted if zero active stock remains across all batches.</small>
+    </div>
+    <form action="{{ url_for('inventory.delete_medicine', id=medicine.id) }}" method="POST" onsubmit="return confirm('Are you sure you want to permanently delete this medicine record?');">
+      <button type="submit" class="btn btn-danger btn-sm" {% if medicine.total_stock > 0 %}disabled title="Cannot delete medicine with active inventory"{% endif %}>
+        Delete Medicine
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Movement History{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Stock Movement & Dispensing Audit Trail</h3>
+    <p class="text-muted small mb-0">Complete historical log of all inventory receipts, FEFO issuances, rack transfers, and disposals.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('movements.issue_stock') }}" class="btn btn-primary">
+      <i class="fa-solid fa-hand-holding-medical me-1"></i> FEFO Dispense
+    </a>
+    <a href="{{ url_for('reports.export_csv', report_type='movements') }}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-file-csv me-1"></i> Export Movement Log
+    </a>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card-custom mb-4">
+  <div class="card-custom-body p-3">
+    <form method="GET" action="{{ url_for('movements.list_movements') }}" class="row g-2 align-items-center">
+      <div class="col-md-6">
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input type="text" name="search" class="form-control border-start-0 ps-0" placeholder="Search reference #, medicine name, batch number..." value="{{ search }}">
+        </div>
+      </div>
+      <div class="col-md-3">
+        <select name="type" class="form-select" onchange="this.form.submit()">
+          <option value="">All Movement Types</option>
+          <option value="received" {% if selected_type == 'received' %}selected{% endif %}>Received (Intake)</option>
+          <option value="issued" {% if selected_type == 'issued' %}selected{% endif %}>Issued (Dispensed)</option>
+          <option value="transferred" {% if selected_type == 'transferred' %}selected{% endif %}>Transferred (Racks)</option>
+          <option value="adjusted" {% if selected_type == 'adjusted' %}selected{% endif %}>Adjusted</option>
+          <option value="disposed" {% if selected_type == 'disposed' %}selected{% endif %}>Disposed (Wastage)</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary w-100">Filter</button>
+        {% if search or selected_type %}
+          <a href="{{ url_for('movements.list_movements') }}" class="btn btn-outline-secondary" title="Reset">
+            <i class="fa-solid fa-xmark"></i>
+          </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Movements Table -->
+<div class="card-custom">
+  <div class="table-responsive">
+    <table class="table table-custom table-hover">
+      <thead>
+        <tr>
+          <th>Date & Time</th>
+          <th>Type</th>
+          <th>Medicine</th>
+          <th>Batch Number</th>
+          <th>Quantity</th>
+          <th>From Location</th>
+          <th>To Location</th>
+          <th>Reference #</th>
+          <th>Reason / Notes</th>
+          <th>Staff User</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in movements %}
+        <tr>
+          <td class="text-muted small">
+            {{ m.timestamp|format_date('%Y-%m-%d %H:%M') }}
+          </td>
+          <td>
+            <span class="badge {{ m.movement_badge_class }} text-uppercase" style="font-size: 0.72rem;">
+              {{ m.movement_type }}
+            </span>
+          </td>
+          <td>
+            <a href="{{ url_for('inventory.view_medicine', id=m.batch.medicine.id) }}" class="fw-bold text-dark text-decoration-none">
+              {{ m.batch.medicine.name if (m.batch and m.batch.medicine) else 'N/A' }}
+            </a>
+          </td>
+          <td>
+            <span class="font-monospace fw-bold">{{ m.batch.batch_number if m.batch else 'N/A' }}</span>
+          </td>
+          <td>
+            <strong class="{% if m.movement_type == 'received' %}text-success{% elif m.movement_type == 'issued' %}text-primary{% elif m.movement_type == 'disposed' %}text-danger{% endif %}">
+              {% if m.movement_type == 'received' %}+{% elif m.movement_type in ['issued', 'disposed'] %}-{% endif %}{{ m.quantity }}
+            </strong>
+          </td>
+          <td>
+            {% if m.from_location %}
+              <span class="location-tag">{{ m.from_location.short_code }}</span>
+            {% else %}
+              <span class="text-muted small">— (Intake)</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if m.to_location %}
+              <span class="location-tag">{{ m.to_location.short_code }}</span>
+            {% else %}
+              <span class="text-muted small">— (Discharge)</span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="font-monospace small text-muted">{{ m.reference_no or '—' }}</span>
+          </td>
+          <td class="small text-muted" style="max-width: 200px;">
+            {{ m.reason or '—' }}
+          </td>
+          <td class="small">
+            <span class="badge bg-light text-dark border">{{ m.user.full_name if m.user else 'System' }}</span>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" class="text-center py-5 text-muted">
+            <i class="fa-solid fa-clock-rotate-left fs-2 mb-2 text-secondary d-block"></i>
+            No movements recorded matching your filters.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

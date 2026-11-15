@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Slow-Moving Medicine Risk Analysis{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Slow-Moving Medicine & Turnover Analysis</h3>
+    <p class="text-muted small mb-0">Identify stagnant inventory with zero movements over 30, 60, or 90 days. Pinpoint high-quantity stock at risk of expiring.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <div class="btn-group" role="group">
+      <a href="{{ url_for('reports.slow_moving', days=30) }}" class="btn btn-sm {% if inactivity_days == 30 %}btn-primary{% else %}btn-outline-secondary{% endif %}">30 Days</a>
+      <a href="{{ url_for('reports.slow_moving', days=60) }}" class="btn btn-sm {% if inactivity_days == 60 %}btn-primary{% else %}btn-outline-secondary{% endif %}">60 Days</a>
+      <a href="{{ url_for('reports.slow_moving', days=90) }}" class="btn btn-sm {% if inactivity_days == 90 %}btn-primary{% else %}btn-outline-secondary{% endif %}">90 Days</a>
+      <a href="{{ url_for('reports.slow_moving', days=120) }}" class="btn btn-sm {% if inactivity_days == 120 %}btn-primary{% else %}btn-outline-secondary{% endif %}">120 Days</a>
+    </div>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100 border-start border-4 border-warning">
+      <div class="kpi-label">Inactive Batches (&ge;{{ inactivity_days }}d)</div>
+      <div class="kpi-value text-dark">{{ summary.total_items }}</div>
+      <small class="text-muted">{{ summary.total_units_locked }} total units locked</small>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100 border-red-indicator">
+      <div class="kpi-label text-danger">Critical Risk (Expiring Soon)</div>
+      <div class="kpi-value text-danger">{{ summary.critical_count }}</div>
+      <small class="text-danger fw-semibold">High risk of total wastage</small>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100 border-amber-indicator">
+      <div class="kpi-label" style="color: var(--expiry-amber);">High Risk (4–6 Mo)</div>
+      <div class="kpi-value" style="color: var(--expiry-amber);">{{ summary.high_count }}</div>
+      <small class="text-muted">Requires clearance or transfer</small>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100 border-start border-4 border-primary">
+      <div class="kpi-label">Estimated Working Capital Locked</div>
+      <div class="kpi-value text-primary">${{ "{:,.2f}".format(summary.total_value_locked) }}</div>
+      <small class="text-muted">Based on purchase acquisition cost</small>
+    </div>
+  </div>
+</div>
+
+<!-- Table of Slow-Moving Items -->
+<div class="card-custom">
+  <div class="card-custom-header">
+    <h5><i class="fa-solid fa-hourglass-half me-2 text-primary"></i>Stagnant Inventory Ranking (Inactivity &ge; {{ inactivity_days }} Days)</h5>
+    <span class="badge bg-light text-dark border">Sorted by Expiry Urgency & Quantity</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-custom table-hover">
+      <thead>
+        <tr>
+          <th>Risk Tier</th>
+          <th>Medicine Name</th>
+          <th>Batch #</th>
+          <th>Units Locked</th>
+          <th>Days Inactive</th>
+          <th>Expiry Date</th>
+          <th>Exact Location</th>
+          <th>Capital Value</th>
+          <th>Recommended Intervention</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in summary.slow_items %}
+        <tr class="{% if item.risk_level == 'CRITICAL' %}table-danger-subtle border-start border-4 border-danger{% elif item.risk_level == 'HIGH' %}table-warning-subtle border-start border-4 border-warning{% endif %}">
+          <td>
+            <span class="badge bg-{{ item.risk_class }} text-uppercase">{{ item.risk_level }}</span>
+          </td>
+          <td>
+            <a href="{{ url_for('inventory.view_medicine', id=item.medicine_id) }}" class="fw-bold text-dark text-decoration-none">
+              {{ item.medicine_name }}
+            </a>
+            <div class="small text-muted">{{ item.category }}</div>
+          </td>
+          <td>
+            <span class="font-monospace fw-bold">{{ item.batch_number }}</span>
+          </td>
+          <td>
+            <strong>{{ item.quantity }}</strong> <small class="text-muted">{{ item.unit }}</small>
+          </td>
+          <td>
+            <span class="badge bg-secondary-subtle text-secondary">{{ item.days_inactive }} days</span>
+          </td>
+          <td>
+            <strong>{{ item.expiry_date }}</strong>
+            <small class="d-block text-muted">({{ item.days_to_expiry }}d left)</small>
+          </td>
+          <td>
+            <span class="location-tag">
+              <i class="fa-solid fa-location-dot text-danger"></i> {{ item.location }}
+            </span>
+          </td>
+          <td>
+            <strong>${{ "{:,.2f}".format(item.estimated_value) }}</strong>
+          </td>
+          <td class="small" style="max-width: 250px;">
+            <i class="fa-solid fa-lightbulb text-warning me-1"></i> {{ item.recommendation }}
+          </td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('movements.issue_stock', medicine_id=item.medicine_id, qty=item.quantity) }}" class="btn btn-primary" title="Dispense via FEFO">
+                <i class="fa-solid fa-hand-holding-medical"></i>
+              </a>
+              <a href="{{ url_for('locations.transfer_stock', batch_id=item.batch_id) }}" class="btn btn-outline-secondary" title="Relocate to front dispensary">
+                <i class="fa-solid fa-arrow-right-arrow-left"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" class="text-center py-5 text-muted">
+            <i class="fa-solid fa-circle-check text-success fs-2 mb-2 d-block"></i>
+            Superb inventory velocity! No medicines have been stagnant for more than {{ inactivity_days }} days.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

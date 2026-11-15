@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory Valuation & Summary Report{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Inventory Valuation & Financial Overview</h3>
+    <p class="text-muted small mb-0">Total asset value of stock on hand, purchase costs, potential retail revenue, and margins.</p>
+  </div>
+  <a href="{{ url_for('reports.export_csv', report_type='inventory') }}" class="btn btn-outline-secondary">
+    <i class="fa-solid fa-file-csv me-1"></i> Export Inventory CSV
+  </a>
+</div>
+
+<!-- Valuation Metrics -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100 border-start border-4 border-primary">
+      <div class="kpi-label">Total Cost Valuation</div>
+      <div class="kpi-value text-primary">${{ "{:,.2f}".format(total_cost_valuation) }}</div>
+      <small class="text-muted">Total acquisition cost of active stock</small>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100 border-start border-4 border-success">
+      <div class="kpi-label text-success">Total Retail Valuation</div>
+      <div class="kpi-value text-success">${{ "{:,.2f}".format(total_retail_valuation) }}</div>
+      <small class="text-muted">Expected dispensing gross revenue</small>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100 border-start border-4 border-info">
+      <div class="kpi-label text-info">Potential Gross Margin</div>
+      <div class="kpi-value text-info">${{ "{:,.2f}".format(potential_margin) }}</div>
+      <small class="text-muted">Projected operating markup</small>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card-custom p-3 h-100 border-start border-4 border-secondary">
+      <div class="kpi-label">Active Units on Hand</div>
+      <div class="kpi-value text-dark">{{ "{:,}".format(total_units) }}</div>
+      <small class="text-muted">Across {{ total_active_batches }} batches</small>
+    </div>
+  </div>
+</div>
+
+<!-- Medicine Summary Table -->
+<div class="card-custom">
+  <div class="card-custom-header">
+    <h5><i class="fa-solid fa-table-list me-2 text-primary"></i>Stock Valuation by Medicine</h5>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-custom table-hover">
+      <thead>
+        <tr>
+          <th>Medicine</th>
+          <th>Category</th>
+          <th>Batches</th>
+          <th>Total Stock</th>
+          <th>Reorder Level</th>
+          <th>Status</th>
+          <th class="text-end">View</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for med in medicines %}
+        <tr>
+          <td>
+            <a href="{{ url_for('inventory.view_medicine', id=med.id) }}" class="fw-bold text-dark text-decoration-none">
+              {{ med.name }}
+            </a>
+            <div class="small text-muted">{{ med.manufacturer }}</div>
+          </td>
+          <td>
+            <span class="badge bg-light text-dark border">{{ med.category }}</span>
+          </td>
+          <td>{{ med.batches|length }}</td>
+          <td>
+            <strong>{{ med.total_stock }}</strong> <small class="text-muted">{{ med.unit }}</small>
+          </td>
+          <td>{{ med.reorder_level }} {{ med.unit }}</td>
+          <td>
+            {% if med.is_low_stock %}
+              <span class="badge bg-danger">Low Stock</span>
+            {% else %}
+              <span class="badge bg-success">Adequate</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('inventory.view_medicine', id=med.id) }}" class="btn btn-sm btn-outline-primary">
+              <i class="fa-solid fa-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
